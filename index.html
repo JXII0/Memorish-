@@ -16,8 +16,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 h1{position:fixed;top:calc(14px + env(safe-area-inset-top));left:18px;margin:0;font-size:22px;font-weight:600;text-shadow:0 2px 8px rgba(0,60,100,.5);z-index:5;pointer-events:none;color:#fff}
 h1 small{display:block;font-size:12px;font-weight:400;opacity:.9}
 #add{position:fixed;right:22px;bottom:26px;width:64px;height:64px;border-radius:50%;border:0;background:#ffd86b;color:#0b2547;font-size:36px;box-shadow:0 6px 18px rgba(0,40,80,.4);z-index:5}
-#mus{position:fixed;left:18px;bottom:30px;height:48px;padding:0 16px;border-radius:24px;border:0;background:rgba(255,255,255,.85);color:#0b2547;font:inherit;font-size:15px;font-weight:600;box-shadow:0 6px 18px rgba(0,40,80,.35);z-index:5}
-#mus.on{background:#ff7aa8;color:#fff}
+#mus,#cap,#song{position:fixed;left:18px;bottom:30px;height:48px;padding:0 16px;border-radius:24px;border:0;background:rgba(255,255,255,.85);color:#0b2547;font:inherit;font-size:15px;font-weight:600;box-shadow:0 6px 18px rgba(0,40,80,.35);z-index:5}
+#song{left:178px}
+#cap{left:352px;display:none}
+#mus.on,#cap.on,#song.on{background:#ff7aa8;color:#fff}
 #empty{position:fixed;left:0;right:0;top:45%;text-align:center;color:#fff;text-shadow:0 2px 8px rgba(0,60,100,.6);pointer-events:none;font-size:16px}
 #modal,#tagm{position:fixed;inset:0;background:rgba(0,30,55,.5);display:none;align-items:center;justify-content:center;z-index:10;padding:14px}
 #card,#tcard{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.3);border-radius:22px;width:100%;max-width:520px;max-height:92vh;overflow:auto;padding:18px}
@@ -53,7 +55,10 @@ a{color:#ffe28a}
 <h1>Memorish<small>Tap any creature to open its idea</small></h1>
 <div id="empty">The pond is empty 🌊<br>Tap + to add your first idea</div>
 <button id="add" aria-label="add">+</button>
-<button id="mus" aria-label="music">🎵 Music mode</button>
+<button id="mus" aria-label="dance">🕺 Dance mode</button>
+<button id="song" aria-label="play the song">🎶 Play the song</button>
+<button id="cap" aria-label="capture audio">🖥️ Capture audio</button>
+<div id="dn" style="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:6;opacity:0;transition:opacity .4s;pointer-events:none;font-size:24px;font-weight:800;color:#fff;text-shadow:0 2px 10px rgba(0,40,90,.8);letter-spacing:.5px"></div>
 <input id="sq" type="search" placeholder="Search ideas...">
 <div id="rem"><b id="rt"></b><p id="rx"></p><button class="b p" id="ro">Open idea</button> <button class="b" id="rd">Dismiss</button></div>
 <div id="flt"></div>
@@ -157,12 +162,16 @@ function step(c,dt,t){
  if(hx<m||hx>W-m||hy<m+30||hy>H-m){const to=Math.atan2(H/2-hy,W/2-hx);a+=ad(a,to)*Math.min(1,dt*2.5)}
  if(foods.length&&c.type!=='star'){let bf=null,bd=520;for(const f of foods){const d=Math.hypot(f.x-hx,f.y-hy);if(d<bd){bd=d;bf=f}}
   if(bf){hunting=true;a+=ad(a,Math.atan2(bf.y-hy,bf.x-hx))*Math.min(1,dt*3.6);if(bd<18){foods.splice(foods.indexOf(bf),1);ripples.push({x:bf.x,y:bf.y,age:.8})}}}
- if(music.on&&!hunting){const cx0=W/2,cy0=H/2,R=Math.min(W,H)*.3,an=Math.atan2(hy-cy0,hx-cx0)+.4,tx=cx0+Math.cos(an)*R,ty=cy0+Math.sin(an)*R;a+=ad(a,Math.atan2(ty-hy,tx-hx))*Math.min(1,dt*2.4)}
+ let dsp=null;
+ if(music.on&&!hunting){const g=danceGoal(c,t);if(g){const d=Math.hypot(g.x-hx,g.y-hy);
+  if(d>14){a+=ad(a,Math.atan2(g.y-hy,g.x-hx))*Math.min(1,dt*5);dsp=Math.min(260,30+d*2.6)}
+  else{dsp=0;a=(g.face!=null?g.face:a)+Math.sin(t*(7+music.level*5)+c.ph)*g.sw+(g.spin?t*g.spin:0)}}}
  for(const o of cr){if(o===c)continue;const ox=o.p?o.p[0].x:o.x,oy=o.p?o.p[0].y:o.y,dx=hx-ox,dy=hy-oy,d=Math.hypot(dx,dy);if(d<110&&d>1)a+=ad(a,Math.atan2(dy,dx))*Math.min(1,dt*2.2)}
- a=famPull(c,a,dt);
+ if(!(music.on&&!hunting))a=famPull(c,a,dt);
  c.ang=a;c.boost=Math.max(0,c.boost-dt);
  let sp=c.speed*(1+c.boost*1.6)*(1+music.level*1.6+music.beat*.8)*(hunting?1.8:1);
  if(c.type==='star')sp=c.speed;
+ if(dsp!=null)sp=dsp*(1+music.beat*.4);
  const nx=hx+Math.cos(a)*sp*dt,ny=hy+Math.sin(a)*sp*dt;
  if(c.p){c.p[0].x=nx;c.p[0].y=ny;const df=DEF[c.type],sp2=df.sp*c.sc;
   for(let k=1;k<c.p.length;k++){const A=c.p[k-1],B=c.p[k];let dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1;B.x=A.x+dx/d*sp2;B.y=A.y+dy/d*sp2}}
@@ -173,7 +182,7 @@ function drawChain(c,t){
  const pts=[];
  for(let k=0;k<n-1;k++)for(let j=0;j<3;j++){const f=j/3;pts.push({x:p[k].x+(p[k+1].x-p[k].x)*f,y:p[k].y+(p[k+1].y-p[k].y)*f,r:(df.w[k]+(df.w[k+1]-df.w[k])*f)*sc*(1+music.beat*.22),pa:c.patch[k*3+j]})}
  // lateral wiggle of body for swimming
- pts.forEach((q,k)=>{const o=Math.sin(t*5+c.ph-k*.35)*(k*.12);q.x+=-Math.sin(c.ang)*o;q.y+=Math.cos(c.ang)*o});
+ pts.forEach((q,k)=>{const o=Math.sin(t*(5+(music.on?4:0))+c.ph-k*.35)*(k*(.12+(music.on?.14:0)));q.x+=-Math.sin(c.ang)*o;q.y+=Math.cos(c.ang)*o});
  const last=p[n-1],prev=p[n-2],ta=Math.atan2(last.y-prev.y,last.x-prev.x);
  const cols=df.col?[BODY[c.type],'#bcd4e8']:koiCols(c.i);
  const base=df.col?BODY[c.type]:cols[0],pat=df.col?'#5c86ad':cols[1];
@@ -211,7 +220,7 @@ function poly(pts,f){ctx.fillStyle=f;ctx.beginPath();pts.forEach((p,k)=>k?ctx.li
 function eye(x,y,r,pr){E(x,y,r,r,'#fff');E(x+r*.25,y,pr||r*.55,pr||r*.55,'#101830')}
 function drawOther(c,t){
  const T=c.type,own=tagCol(c.i),col=own||DEFCOL[T]||'#4a86d8',x=c.x,y=c.y,a=c.ang,Z=ZOOM[T]||1.5,lite=mixc(col,'#ffffff',.45),dark=mixc(col,'#102040',.4);
- ctx.save();ctx.translate(x,y);const bz=1+music.beat*.18;ctx.scale(bz*Z,bz*Z);
+ ctx.save();ctx.translate(x,y);const bz=1+music.beat*.18;ctx.scale(bz*Z,bz*Z);if(music.on)ctx.rotate(Math.sin(t*6+c.ph)*.22*(1+music.beat));
  if(T==='turtle'){
   ctx.rotate(a);const w=c.wag;
   E(6,9,30,24,'rgba(0,60,100,.22)');
@@ -410,14 +419,15 @@ function drawHarp(dt,t){
  ctx.strokeStyle='#8a5a2b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(tx-Math.cos(ang)*14,ty-Math.sin(ang)*14);ctx.stroke()}
  ctx.save();ctx.translate(tx,ty);ctx.rotate(ang);ctx.fillStyle='#f2f4f8';ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-10,-8);ctx.lineTo(-5,0);ctx.lineTo(-10,8);ctx.closePath();ctx.fill();ctx.fillStyle='#5a6678';ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-2,-3);ctx.lineTo(-2,3);ctx.closePath();ctx.fill();ctx.restore();
  if(harp.t>1.2)harp=null}
+const DJOKE=['I have no bones and I must boogie.','Left fin, right fin, PANIC!','This is my villain origin dance.','Somebody call a fish doctor, my hips!','Shake it, don\'t break it!','I paid for the whole pond, I\'ll use the whole pond.','Pretend you\'re a washing machine!','Unlimited drip, unlimited fins.','Nobody told me there\'d be choreography.','My mom said I could be a dancer.','WOOP WOOP (fish noises)','I\'m not lost, this is the routine.','Bro the glasses make me 40% cooler.','Do the wiggle. Do the other wiggle.','Is this still studying?'];
 const JOKES=["I had a genius idea. Then I had a snack.","Studying starts right after this lap.","My to-do list is a to-pond list.","Idea saved. Now I can safely forget it.","I'll start tomorrow. Fish promise.","Plan: nap first, then genius.","I read the whole chapter. Okay, the title.","Another idea? This is a pond, not a warehouse.","Is it procrastinating if I'm swimming?","Tiny steps. Tiny fins.","Great ideas arrive at 3 AM, like bad wifi.","Revise now or swim in circles? Circles.","Loading brilliant thought... 12%.","I would focus, but that bubble looked important.","Deadline? Never heard of her."];
 let bub=null,nextSay=3;
 function wrapText(txt,maxW){const words=txt.split(' ');const lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=w}else cur=t}if(cur)lines.push(cur);return lines}
 function drawBubble(dt,t){
  const modalOpen=document.getElementById('modal').style.display==='flex';
- if(!bub&&t>nextSay&&!modalOpen){const cand=cr.filter(c=>!c.pin&&!(c.frozen>0));if(cand.length){bub={c:cand[Math.floor(Math.random()*cand.length)],text:JOKES[Math.floor(Math.random()*JOKES.length)],t:0,dur:4.2}}else nextSay=t+2}
+ if(!bub&&t>nextSay&&!modalOpen){const cand=cr.filter(c=>!c.pin&&!(c.frozen>0));if(cand.length){bub={c:cand[Math.floor(Math.random()*cand.length)],text:(music.el?(Math.random()<.6?CRAB:DJOKE):music.on?DJOKE:JOKES)[0]&&(()=>{const L=music.el?(Math.random()<.6?CRAB:DJOKE):music.on?DJOKE:JOKES;return L[Math.floor(Math.random()*L.length)]})(),t:0,dur:music.on?2.8:4.2}}else nextSay=t+2}
  if(!bub)return;
- bub.t+=dt;if(bub.t>bub.dur||modalOpen||bub.c.pin){nextSay=t+7+Math.random()*9;bub=null;return}
+ bub.t+=dt;if(bub.t>bub.dur||modalOpen||bub.c.pin){nextSay=music.on?t+1.2+Math.random()*1.8:t+7+Math.random()*9;bub=null;return}
  const h=headOf(bub.c),u=Math.min(1,bub.t/.2),fade=Math.min(1,(bub.dur-bub.t)/.3);
  ctx.save();ctx.globalAlpha=Math.max(0,fade);ctx.font='600 14px -apple-system,system-ui,sans-serif';ctx.textAlign='center';
  const lines=wrapText(bub.text,190),w=Math.max(...lines.map(l=>ctx.measureText(l).width))+22,hh=lines.length*18+14;
@@ -434,24 +444,70 @@ function drawRipples(dt){
 
 /* music mode (microphone) */
 const music={on:false,level:0,beat:0,avg:.1,last:0,an:null,buf:null,ctx:null,stream:null};
+function danceOff(){const b=$('mus'),c=$('cap');$('song').classList.remove('on');$('song').textContent='🎶 Play the song';if(music.el){music.el.pause();music.el=null};music.on=false;b.classList.remove('on');c.classList.remove('on');b.textContent='🕺 Dance mode';c.textContent='🖥️ Capture audio';
+ if(music.stream)music.stream.getTracks().forEach(t=>t.stop());music.stream=null;if(music.ctx)music.ctx.close();music.level=0;music.beat=0}
+function danceOn(stream,btn){music.stream=stream;
+ const AC=window.AudioContext||window.webkitAudioContext;music.ctx=new AC();music.ctx.resume();
+ const src=music.ctx.createMediaStreamSource(stream);music.an=music.ctx.createAnalyser();music.an.fftSize=256;music.an.smoothingTimeConstant=.55;
+ src.connect(music.an);music.buf=new Uint8Array(music.an.frequencyBinCount);music.on=true;btn.classList.add('on');btn.textContent='⏹️ Stop dancing'}
 async function musicToggle(){
- const b=$('mus');
- if(music.on){music.on=false;b.classList.remove('on');b.textContent='🎵 Music mode';if(music.stream)music.stream.getTracks().forEach(t=>t.stop());if(music.ctx)music.ctx.close();music.level=0;music.beat=0;return}
- try{
-  music.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  const AC=window.AudioContext||window.webkitAudioContext;music.ctx=new AC();await music.ctx.resume();
-  const src=music.ctx.createMediaStreamSource(music.stream);music.an=music.ctx.createAnalyser();music.an.fftSize=256;music.an.smoothingTimeConstant=.55;
-  src.connect(music.an);music.buf=new Uint8Array(music.an.frequencyBinCount);music.on=true;b.classList.add('on');b.textContent='⏹️ Stop music';
- }catch(e){alert('Microphone access is needed. Allow it in Safari, and play the song on the device speaker (not headphones).')}}
+ if(music.on){danceOff();return}
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});danceOn(st,$('mus'))}
+ catch(e){alert('Microphone access is needed. Allow it in Safari, and play the song on the device speaker (not headphones).')}}
+async function songToggle(){
+ if(music.on){danceOff();return}
+ try{const el=new Audio('song.mp3');el.loop=true;el.preload='auto';
+  const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();await ac.resume();
+  const src=ac.createMediaElementSource(el),an=ac.createAnalyser();an.fftSize=256;an.smoothingTimeConstant=.55;src.connect(an);an.connect(ac.destination);
+  await el.play();
+  music.el=el;music.ctx=ac;music.an=an;music.buf=new Uint8Array(an.frequencyBinCount);music.stream=null;music.on=true;$('song').classList.add('on');$('song').textContent='⏹️ Stop the song'
+ }catch(e){alert('Could not play the song. Make sure song.mp3 is uploaded next to index.html.')}}
+$('song').onclick=songToggle;
+async function capToggle(){
+ if(music.on){danceOff();return}
+ try{const st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},systemAudio:'include'});
+  if(!st.getAudioTracks().length){st.getTracks().forEach(t=>t.stop());alert('No audio was shared. In the window that pops up, choose the Chrome Tab with Spotify and tick "Also share tab audio" (or choose Entire Screen and tick "Also share system audio").');return}
+  st.getVideoTracks().forEach(t=>t.stop());
+  const a=new MediaStream(st.getAudioTracks());a.getAudioTracks()[0].onended=()=>{if(music.on)danceOff()};
+  danceOn(a,$('cap'));$('mus').textContent='🕺 Dance mode'
+ }catch(e){if(e&&e.name!=='NotAllowedError')alert('Could not capture audio here. Use Chrome or Edge on a computer.')}}
+$('cap').onclick=capToggle;
+if(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&!/iPad|iPhone|Android/.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)))$('cap').style.display='block';
 $('mus').onclick=musicToggle;
+/* dance mode */
+const dance={r:0,next:0};const DN=['HOKEY POKEY! (fins in, fins out)','CONGA LINE OF DOOM','THE WASHING MACHINE','Synchronized FLOP','THE BIG WAVE','Group heart (awww)','RAVE EXPLOSION!!','Chorus line KICKS','CRAB WALK! هز هز كابوريا'];
+/* baked from offline analysis of song.mp3: 140.0 BPM, first beat 0.14 s, 4/4. Section times from energy/novelty (sound only, lyrics not analysed) */
+const SONG={bpm:140,off:.141,secs:[[0,5,[2],5,''],[5,38,[1,4,7,3],6.9,''],[38,66,[8,6,7,8],6.9,'HIGH ENERGY'],[66,73,[0],7,'BUILD-UP... hold on...'],[73,118,[6,8,1,6,4,8,7],6.9,'THE DROP!!!'],[118,138,[4,1,3],6.9,''],[138,166,[5,3],13.8,'BREAKDOWN (take a breath)'],[166,201,[2,5],13.8,'']]};
+const CRAB=['Shake shake, crab!','Hez hez kaboria!','I walk sideways AND I pay taxes.','Pinch me, I\'m dancing.','Crab rave, but make it a pond.','My claws are applause.','Left claw, right claw, sideways panic.','Who let the crab choreograph?','I came here to pinch and boogie. Not much pinching left.','Crabs don\'t walk backwards. We moonwalk sideways.','هز هز كابوريا!!'];
+function banner(txt){const b=$('dn');b.textContent=txt;b.style.opacity=1;clearTimeout(banner.t);banner.t=setTimeout(()=>b.style.opacity=0,2400)}
+function danceTick(t){if(!music.on){dance.next=0;dance.sec=-1;dance.bi=-1;return}cr.forEach((c,i)=>c.di=i);dance.n=cr.length;
+ if(music.el){const tt=music.el.currentTime,bp=60/SONG.bpm,bi=Math.floor((tt-SONG.off)/bp);
+  if(dance.bi===undefined||dance.bi<0||bi<dance.bi-2)dance.bi=bi-1;
+  if(bi>dance.bi){dance.bi=bi;music.beat=bi%4===0?1:.8;music.last=t;onBeat()}
+  let si=SONG.secs.findIndex(z=>tt>=z[0]&&tt<z[1]);if(si<0)si=SONG.secs.length-1;const z=SONG.secs[si],ph=Math.floor((tt-z[0])/z[3])%z[2].length,r=z[2][ph];
+  if(si!==dance.sec){dance.sec=si;if(z[4])banner(z[4])}
+  if(r!==dance.r||dance.first===undefined){dance.r=r;dance.first=1;if(!(si===dance.sec&&z[4]&&Math.abs(tt-z[0])<.3))banner(DN[r])}
+  dance.next=1e9;return}
+ if(t>=dance.next){dance.r=dance.first===undefined?0:(dance.r+1)%DN.length;dance.first=1;dance.next=t+10;banner(DN[dance.r])}}
+function danceGoal(c,t){const n=Math.max(1,dance.n),k=c.di||0,cx=W/2,cy=H/2,M=Math.min(W,H),L=music.level;
+ switch(dance.r){
+ case 0:{const ph=Math.floor(t/1.7)%4,r=[.16,.42,.16,.3][ph]*M,an=k/n*6.2832+(ph===3?t*3:0);return{x:cx+Math.cos(an)*r*1.3,y:cy+Math.sin(an)*r,sw:ph===3?1.6:.5,spin:ph===3?7*(k%2?1:-1):0}}
+ case 1:{const s=t*.9-k*.42;return{x:cx+Math.sin(s*.55)*W*.38,y:cy+Math.sin(s*.9+1)*H*.3,sw:.4}}
+ case 2:{const an=t*1.3*(1+L*.4)+k*.8,r=50+k/n*M*.42;return{x:cx+Math.cos(an)*r*1.2,y:cy+Math.sin(an)*r,sw:.4}}
+ case 3:{const cols=Math.min(5,n),rw=Math.floor(k/cols),cl=k%cols;return{x:W*(.18+cl*.16),y:H*(.25+rw*.22),spin:(Math.floor(t/1.5)%2?-1:1)*8,sw:.3}}
+ case 4:return{x:W*.1+k/Math.max(1,n-1)*W*.8,y:cy+Math.sin(t*3.2-k*.7)*H*.26,sw:.4}
+ case 6:{const ph=(t%4)/4,th=k/n*6.2832+k*.7,boom=ph<.5?Math.sin(ph*6.2832)*.5+.0:0,r=ph<.5?M*(.15+Math.sin(ph/.5*1.5708)*.45):M*(.6-(ph-.5)/.5*.55);return{x:cx+Math.cos(th)*r*1.3,y:cy+Math.sin(th)*r,sw:1.2,spin:ph<.5?9*(k%2?1:-1):-5}}
+ case 8:{const cols=Math.min(5,n),rw=Math.floor(k/cols),cl=k%cols,dir=rw%2?1:-1;return{x:W*(.18+cl*.16)+Math.sin(t*4.2)*W*.07*dir,y:H*(.27+rw*.23),face:-1.5708,sw:.7+music.beat*.5}}
+ case 7:{const row=k%2,i=k>>1,m=Math.ceil(n/2),kick=Math.max(0,Math.sin(t*7+i*.5));return{x:W*.12+i/Math.max(1,m-1)*W*.76,y:cy+(row?1:-1)*H*.17+(row?-1:1)*kick*26,face:row?-1.5708:1.5708,sw:1.1+kick}}
+ default:{const th=k/n*6.2832,sc=M*.0125,sn=Math.sin(th);return{x:cx+16*sn*sn*sn*sc*1.15,y:cy-(13*Math.cos(th)-5*Math.cos(2*th)-2*Math.cos(3*th)-Math.cos(4*th))*sc-10,spin:2.6*(k%2?1:-1),sw:.3}}}}
 function musicUpdate(dt,t){
  if(!music.on){music.level*=.9;music.beat*=.9;return}
  if(!music.fake){music.an.getByteFrequencyData(music.buf);const B=music.buf;let bass=0,all=0;for(let i=0;i<B.length;i++){all+=B[i];if(i<8)bass+=B[i]}
   bass/=8*255;all/=B.length*255;music.level+=(all*2.2-music.level)*.25;
   music.avg+=(bass-music.avg)*.03;
-  if(bass>music.avg*1.3&&bass>.22&&t-music.last>.28){music.last=t;music.beat=1;onBeat()}}
+  if(!music.el&&bass>music.avg*1.3&&bass>.22&&t-music.last>.28){music.last=t;music.beat=1;onBeat()}}
  music.beat=Math.max(0,music.beat-dt*4)}
-function onBeat(){if(!cr.length)return;const c=cr[Math.floor(Math.random()*cr.length)];ripples.push({x:c.p?c.p[0].x:c.x,y:c.p?c.p[0].y:c.y,age:.3})}
+function onBeat(){if(!cr.length)return;cr.forEach(c=>{if(c.type==='puffer')c.puff=.9});const c=cr[Math.floor(Math.random()*cr.length)];ripples.push({x:c.p?c.p[0].x:c.x,y:c.p?c.p[0].y:c.y,age:.3})}
 
 /* ===== families, search, reminders ===== */
 const STOP=new Set('the and for with this that from have your into about idea ideas new'.split(' '));
@@ -488,7 +544,19 @@ function drawExtras(t){const x=mctx;x.save();x.setTransform(DPR,0,0,DPR,0,0);
   const ds=dueState(c.i);if(ds){const bx=h.x+c.hit*.7,by=h.y-c.hit-6,sw=ds===2?Math.sin(t*22)*.5:Math.sin(t*2)*.08;
    x.save();x.translate(bx,by);x.rotate(sw);x.fillStyle=ds===2?'#ff5a5a':'#ffd24a';x.strokeStyle='#7a5200';x.lineWidth=1.5;
    x.beginPath();x.moveTo(-9,8);x.quadraticCurveTo(-9,-10,0,-11);x.quadraticCurveTo(9,-10,9,8);x.closePath();x.fill();x.stroke();x.beginPath();x.arc(0,10,3,0,6.2832);x.fillStyle='#7a5200';x.fill();x.restore()}}
+ if(music.on){const COL=['#ff5a8a','#ffd24a','#4ad2ff','#7dff8a','#c27bff','#ff9a3c'];
+  const fl=music.beat;if(fl>.05){x.fillStyle='hsla('+((t*140)%360)+',90%,60%,'+(.16*fl)+')';x.fillRect(0,0,W,H)}
+  for(const c of cr){const h=hd(c),ang=c.ang||0,nx=-Math.sin(ang),ny=Math.cos(ang),fx=Math.cos(ang),fy=Math.sin(ang),gs=7+c.hit*.07,ox=h.x+fx*gs*.3,oy=h.y+fy*gs*.3;
+   x.fillStyle='#10131f';for(const sd of[-1,1]){x.beginPath();x.ellipse(ox+nx*sd*gs,oy+ny*sd*gs,gs*.85,gs*.65,ang,0,6.2832);x.fill()}
+   x.strokeStyle='#10131f';x.lineWidth=2;x.beginPath();x.moveTo(ox-nx*gs*.3,oy-ny*gs*.3);x.lineTo(ox+nx*gs*.3,oy+ny*gs*.3);x.stroke();
+   x.fillStyle='rgba(255,255,255,.8)';x.fillRect(ox+nx*gs-3+fx*0,oy+ny*gs-3,3,3);
+   if(dance.r===8){const cs=Math.sin(t*14+c.ph)*.5,cl=gs*1.7;for(const sd of[-1,1]){const px=ox+nx*sd*gs*2.4+fx*gs*.4,py=oy+ny*sd*gs*2.4+fy*gs*.4;x.fillStyle='#e8503a';x.beginPath();x.arc(px,py,cl*.55,0,6.2832);x.fill();x.fillStyle='#8e1f12';x.beginPath();x.moveTo(px,py);x.arc(px,py,cl*.55,ang-.6*(1+cs)+sd*.2,ang+.6*(1+cs)+sd*.2);x.closePath();x.fill()}}
+   if(((c.di||0)%2)===0){const bx=h.x-fx*gs*.6,by=h.y-gs*2.2+Math.sin(t*9+c.ph)*2;x.fillStyle=COL[(c.di||0)%6];x.beginPath();x.moveTo(bx-gs*.9,by+gs*1.1);x.lineTo(bx,by-gs*1.9);x.lineTo(bx+gs*.9,by+gs*1.1);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(bx,by-gs*1.9,2.6,0,6.2832);x.fill()}}
+  if(music.beat>.7&&(!drawExtras.lb||t-drawExtras.lb>.25)){drawExtras.lb=t;for(let k=0;k<26;k++){const an=Math.random()*6.2832,v=120+Math.random()*220;confetti.push({x:Math.random()*W,y:Math.random()*H*.5,vx:Math.cos(an)*v*.4,vy:60+Math.random()*120,r:Math.random()*6,vr:(Math.random()-.5)*14,c:COL[k%6],life:2.2})}}}
+ for(const p of confetti){p.x+=p.vx*.016;p.y+=p.vy*.016;p.r+=p.vr*.016;p.life-=.016;x.save();x.globalAlpha=Math.max(0,Math.min(1,p.life));x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-4,-2.5,8,5);x.restore()}
+ for(let k=confetti.length-1;k>=0;k--)if(confetti[k].life<=0)confetti.splice(k,1)
  x.restore()}
+const confetti=[];
 function showRem(i){const c=cr.find(q=>q.i.id===i.id);$('rt').textContent='Reminder: '+i.title;$('rx').textContent=i.text||'Time to look at this idea.';$('rem').style.display='block';$('rem').dataset.id=i.id;
  if(c){bub={c,text:"Ding ding! That's me!",t:0,dur:4}}}
 $('rd').onclick=async()=>{const i=ideas.find(q=>q.id===$('rem').dataset.id);$('rem').style.display='none';if(i){i.remDone=true;await put(i)}setTimeout(checkDue,300)};
@@ -498,7 +566,7 @@ setInterval(checkDue,15000);document.addEventListener('visibilitychange',()=>{if
 let last=0,ct=0;
 function loop(ts){const t0=ts/1000,dt0=Math.min(.05,(t0-last)||.016);last=t0;if(!window.__hold)stepFrame(t0,dt0);requestAnimationFrame(loop)}
 function stepFrame(t,dt){frame++;
- musicUpdate(dt,t);ct+=dt*(1+music.level*2.5+music.beat*1.5);
+ musicUpdate(dt,t);danceTick(t);ct+=dt*(1+music.level*2.5+music.beat*1.5);
  if(frame%3===0)caustics(ct);
  ctx=lctx;lctx.setTransform(1,0,0,1,0,0);lctx.clearRect(0,0,CW,CH);lctx.setTransform(1/CS,0,0,1/CS,0,0);
  for(const c of cr){step(c,dt,t);const df=DEF[c.type];const r=df.n>1?drawChain(c,t):drawOther(c,t);c.hit=r.r}
